@@ -1,0 +1,467 @@
+{
+  "project": "Проект 5. VK-бот «Калькулятор доставки»",
+  "artifact": "схема_бота.json",
+  "version": "финал — откуда и куда, вес, расчёт по двум городам, заявка в JSON",
+  "platform": "ВКонтакте, сообщения сообщества + Long Poll",
+  "code": {
+    "entry_point": "bot.py",
+    "cities_and_formula": "данные/cities.py: CITIES — надбавки городов назначения, ORIGIN_RATES — ставки городов отправления",
+    "storage": "хранилище/заявки.py",
+    "data_file": "хранилище/заявки.json",
+    "tests": "тесты/test_расчет.py (18) и тесты/test_заявки.py (11) — 29 тестов на unittest",
+    "framework": "vkbottle 4.11.0",
+    "state_storage": "BuiltinStateDispenser (состояния живут в памяти процесса)",
+    "keyboards": "Keyboard + Text с payload; города приходят в payload, а не текстом",
+    "check_mode": "python bot.py --check — импорты, клавиатуры, обработчики без токена"
+  },
+  "legend": {
+    "node": "экран: что видит пользователь",
+    "transition": "событие, откуда и куда ведёт, что меняется",
+    "state": "состояние vkbottle: какие события бот принимает",
+    "exit": "точка выхода сценария"
+  },
+  "commands_and_buttons": [
+    {
+      "id": "start",
+      "type": "текст и команда",
+      "label": "Начать, /start, start, меню, в меню",
+      "handler": "on_start",
+      "goes_to": "welcome",
+      "available_in": "любой момент",
+      "effect": "состояние сбрасывается, приходит приветствие с меню"
+    },
+    {
+      "id": "cmd:calc",
+      "type": "payload",
+      "label": "Рассчитать стоимость",
+      "handler": "on_calc_start",
+      "goes_to": "ask_origin",
+      "available_in": "welcome",
+      "effect": "state = waiting_origin, payload пустой; клавиатура городов отправления"
+    },
+    {
+      "id": "cmd:origin",
+      "type": "payload",
+      "label": "четыре кнопки городов отправления",
+      "handler": "on_origin",
+      "goes_to": "ask_city",
+      "available_in": "ask_origin",
+      "effect": "origin сохранён в состоянии, state = waiting_city"
+    },
+    {
+      "id": "cmd:city",
+      "type": "payload",
+      "label": "четыре кнопки городов назначения",
+      "handler": "on_city",
+      "goes_to": "ask_weight",
+      "available_in": "ask_city",
+      "effect": "city сохранён в состоянии рядом с origin, state = waiting_weight"
+    },
+    {
+      "id": "cmd:order",
+      "type": "payload",
+      "label": "Оформить заявку",
+      "handler": "on_order_start",
+      "goes_to": "ask_name",
+      "available_in": "welcome, result",
+      "effect": "state = waiting_name; города, вес и стоимость берутся из состояния, если был расчёт"
+    },
+    {
+      "id": "cmd:menu",
+      "type": "payload",
+      "label": "В главное меню",
+      "handler": "on_menu",
+      "goes_to": "welcome",
+      "available_in": "result",
+      "effect": "состояние сбрасывается, приходит приветствие с меню"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "welcome",
+      "type": "экран-команда",
+      "handler": "on_start",
+      "trigger": "start, команда /start, cmd:menu",
+      "screen": "«Здравствуйте! Это бот „Калькулятор доставки“. Считаю стоимость доставки по городам отправления и назначения и весу груза, а также принимаю заявки. Нажмите „Поехали“, чтобы посчитать стоимость, или выберите „Оформить заявку“.»",
+      "keyboard": [
+        {
+          "label": "Поехали",
+          "payload": {
+            "cmd": "calc"
+          }
+        },
+        {
+          "label": "Оформить заявку",
+          "payload": {
+            "cmd": "order"
+          }
+        }
+      ],
+      "state": null
+    },
+    {
+      "id": "ask_origin",
+      "type": "выбор кнопкой",
+      "handler": "on_calc_start, on_origin",
+      "trigger": "cmd:calc",
+      "screen": "«Откуда везём груз? Выберите город отправления:»",
+      "keyboard": [
+        {
+          "label": "Москва",
+          "payload": {
+            "cmd": "origin",
+            "city": "Москва"
+          }
+        },
+        {
+          "label": "Санкт-Петербург",
+          "payload": {
+            "cmd": "origin",
+            "city": "Санкт-Петербург"
+          }
+        },
+        {
+          "label": "Новосибирск",
+          "payload": {
+            "cmd": "origin",
+            "city": "Новосибирск"
+          }
+        },
+        {
+          "label": "Екатеринбург",
+          "payload": {
+            "cmd": "origin",
+            "city": "Екатеринбург"
+          }
+        }
+      ],
+      "state": "waiting_origin",
+      "note": "клавиатура одноразовая (one_time=True): после нажатия кнопки скрываются"
+    },
+    {
+      "id": "ask_city",
+      "type": "выбор кнопкой",
+      "handler": "on_origin, on_city",
+      "trigger": "cmd:origin",
+      "screen": "«Куда везём груз? Выберите город назначения:»",
+      "keyboard": [
+        {
+          "label": "Москва",
+          "payload": {
+            "cmd": "city",
+            "city": "Москва"
+          }
+        },
+        {
+          "label": "Санкт-Петербург",
+          "payload": {
+            "cmd": "city",
+            "city": "Санкт-Петербург"
+          }
+        },
+        {
+          "label": "Новосибирск",
+          "payload": {
+            "cmd": "city",
+            "city": "Новосибирск"
+          }
+        },
+        {
+          "label": "Екатеринбург",
+          "payload": {
+            "cmd": "city",
+            "city": "Екатеринбург"
+          }
+        }
+      ],
+      "state": "waiting_city",
+      "note": "город отправления уже лежит в состоянии (payload.origin), клавиатура одноразовая"
+    },
+    {
+      "id": "ask_weight",
+      "type": "ввод текстом",
+      "handler": "on_weight",
+      "trigger": "cmd:city, текст с весом",
+      "screen": "«Какой вес у груза (в килограммах)? Напишите число, например: 12,5»",
+      "keyboard": "нет: обычная клавиатура ВКонтакте",
+      "state": "waiting_weight",
+      "note": "запятая и точка равнозначны, вес от 0.1 до 10 000 кг"
+    },
+    {
+      "id": "weight_error",
+      "type": "экран-ошибка",
+      "handler": "on_weight",
+      "trigger": "текст, который не является весом",
+      "screen": "«Вес не поняла: нужен груз от 0.1 до 10 000 кг. Напишите число, например: 12,5»",
+      "keyboard": "нет",
+      "state": "waiting_weight",
+      "note": "состояние не меняется: человек пробует ещё раз"
+    },
+    {
+      "id": "result",
+      "type": "экран результата",
+      "handler": "on_weight, on_result_text",
+      "trigger": "корректный вес",
+      "screen": "«Стоимость доставки: Москва → Санкт-Петербург, 12.5 кг — 2050 руб.»",
+      "keyboard": [
+        {
+          "label": "Оформить заявку",
+          "payload": {
+            "cmd": "order"
+          }
+        },
+        {
+          "label": "В главное меню",
+          "payload": {
+            "cmd": "menu"
+          }
+        }
+      ],
+      "state": "result",
+      "note": "оба города, вес и cost остаются в состоянии: их возьмёт заявка"
+    },
+    {
+      "id": "ask_name",
+      "type": "ввод текстом",
+      "handler": "on_order_start, on_order_name",
+      "trigger": "cmd:order",
+      "screen": "«Как вас зовут?»",
+      "keyboard": "нет",
+      "state": "waiting_name",
+      "note": "имя от 2 до 64 символов"
+    },
+    {
+      "id": "name_error",
+      "type": "экран-ошибка",
+      "handler": "on_order_name",
+      "trigger": "имя короче 2 или длиннее 64 символов",
+      "screen": "«Имя должно быть от 2 до 64 символов. Напишите, пожалуйста, ещё раз.»",
+      "keyboard": "нет",
+      "state": "waiting_name"
+    },
+    {
+      "id": "ask_phone",
+      "type": "ввод текстом",
+      "handler": "on_order_name, on_order_phone",
+      "trigger": "корректное имя",
+      "screen": "«Ваш телефон для связи:»",
+      "keyboard": "нет",
+      "state": "waiting_phone",
+      "note": "телефон от 5 до 30 символов"
+    },
+    {
+      "id": "phone_error",
+      "type": "экран-ошибка",
+      "handler": "on_order_phone",
+      "trigger": "телефон короче 5 символов",
+      "screen": "«Телефон не сохранился: нужно от 5 до 30 символов. Напишите номер, например: +7 900 123-45-67»",
+      "keyboard": "нет",
+      "state": "waiting_phone"
+    },
+    {
+      "id": "thanks",
+      "type": "экран-ответ",
+      "handler": "on_order_phone",
+      "trigger": "корректный телефон, заявка записана в JSON",
+      "screen": "«Спасибо, Иван! Мы свяжемся с вами.»",
+      "keyboard": "нет",
+      "state": null,
+      "note": "состояние сбрасывается: следующий шаг — новая заявка или меню"
+    },
+    {
+      "id": "save_error",
+      "type": "экран-ошибка",
+      "handler": "on_order_phone",
+      "trigger": "файл заявок недоступен для записи (OSError)",
+      "screen": "«Не удалось сохранить заявку: что-то сломалось на нашей стороне. Отправьте телефон ещё раз или напишите позже.»",
+      "keyboard": "нет",
+      "state": "waiting_phone",
+      "note": "состояние не снимается: человек может отправить телефон ещё раз"
+    },
+    {
+      "id": "unknown",
+      "type": "подсказка",
+      "handler": "on_unknown",
+      "trigger": "любой текст, который не подошёл ни одному шагу",
+      "screen": "«Не поняла сообщение. Нажмите „Рассчитать стоимость“ или напишите „Начать“, чтобы открыть меню.»",
+      "keyboard": [
+        {
+          "label": "Рассчитать стоимость",
+          "payload": {
+            "cmd": "calc"
+          }
+        },
+        {
+          "label": "Оформить заявку",
+          "payload": {
+            "cmd": "order"
+          }
+        }
+      ],
+      "state": "любой"
+    }
+  ],
+  "transitions": [
+    {
+      "event": "Начать / /start / start / меню",
+      "from": "любой экран",
+      "to": "welcome",
+      "changes": "состояние сбрасывается (delete), данные диалога удаляются"
+    },
+    {
+      "event": "cmd:calc",
+      "from": "welcome",
+      "to": "ask_origin",
+      "changes": "state = waiting_origin"
+    },
+    {
+      "event": "cmd:origin с известным городом",
+      "from": "ask_origin",
+      "to": "ask_city",
+      "changes": "state = waiting_city, payload.origin = город отправления"
+    },
+    {
+      "event": "cmd:origin с неизвестным городом",
+      "from": "ask_origin",
+      "to": "ask_origin",
+      "changes": "state = waiting_origin, клавиатура городов отправления показывается заново"
+    },
+    {
+      "event": "cmd:city с известным городом",
+      "from": "ask_city",
+      "to": "ask_weight",
+      "changes": "state = waiting_weight, payload.city = город назначения (payload.origin уже есть)"
+    },
+    {
+      "event": "cmd:city, когда города отправления нет",
+      "from": "любой экран без отправления",
+      "to": "ask_origin",
+      "changes": "state = waiting_origin: кнопку нажали из старого сообщения, расчёт начинается с начала"
+    },
+    {
+      "event": "cmd:city с неизвестным городом",
+      "from": "ask_city",
+      "to": "ask_city",
+      "changes": "state = waiting_city, клавиатура городов показывается заново"
+    },
+    {
+      "event": "вес числом в границах",
+      "from": "ask_weight",
+      "to": "result",
+      "changes": "state = result, payload.origin, payload.city, payload.weight, payload.cost"
+    },
+    {
+      "event": "вес текстом, 0, отрицательный или больше 10 000",
+      "from": "ask_weight",
+      "to": "weight_error",
+      "changes": "ничего: state остаётся waiting_weight"
+    },
+    {
+      "event": "текст на экране результата",
+      "from": "result",
+      "to": "result",
+      "changes": "ничего: бот повторяет подсказку и кнопки"
+    },
+    {
+      "event": "cmd:order",
+      "from": "welcome или result",
+      "to": "ask_name",
+      "changes": "state = waiting_name; города, вес и cost переносятся из состояния, если были"
+    },
+    {
+      "event": "имя от 2 до 64 символов",
+      "from": "ask_name",
+      "to": "ask_phone",
+      "changes": "state = waiting_phone, payload.order_name = имя"
+    },
+    {
+      "event": "имя короче 2 или длиннее 64 символов",
+      "from": "ask_name",
+      "to": "name_error",
+      "changes": "ничего: state остаётся waiting_name"
+    },
+    {
+      "event": "телефон от 5 до 30 символов",
+      "from": "ask_phone",
+      "to": "thanks",
+      "changes": "заявка пишется в хранилище/заявки.json, состояние сбрасывается"
+    },
+    {
+      "event": "телефон короче 5 или длиннее 30 символов",
+      "from": "ask_phone",
+      "to": "phone_error",
+      "changes": "ничего: state остаётся waiting_phone"
+    },
+    {
+      "event": "ошибка записи в файл (OSError)",
+      "from": "ask_phone",
+      "to": "save_error",
+      "changes": "ничего: state остаётся waiting_phone, телефон можно отправить снова"
+    },
+    {
+      "event": "любой другой текст",
+      "from": "любой экран без своего обработчика",
+      "to": "unknown",
+      "changes": "ничего: состояние не меняется, показывается меню"
+    }
+  ],
+  "states": {
+    "waiting_origin": {
+      "group": "CalcStates",
+      "what_bot_takes": "payload кнопок городов отправления (cmd = origin)",
+      "passed_by": "без ввода текста: город выбирается кнопкой"
+    },
+    "waiting_city": {
+      "group": "CalcStates",
+      "what_bot_takes": "payload кнопок городов назначения (cmd = city)",
+      "passed_by": "без ввода текста: город выбирается кнопкой",
+      "payload": "origin"
+    },
+    "waiting_weight": {
+      "group": "CalcStates",
+      "what_bot_takes": "текст с весом груза",
+      "checks": "число, от 0.1 до 10 000 кг, запятая как разделитель",
+      "payload": "origin, city"
+    },
+    "result": {
+      "group": "CalcStates",
+      "what_bot_takes": "payload cmd:order и cmd:menu",
+      "payload": "origin, city, weight, cost"
+    },
+    "waiting_name": {
+      "group": "OrderStates",
+      "what_bot_takes": "текст с именем",
+      "checks": "от 2 до 64 символов"
+    },
+    "waiting_phone": {
+      "group": "OrderStates",
+      "what_bot_takes": "текст с телефоном",
+      "checks": "от 5 до 30 символов",
+      "payload": "origin, city, weight, cost, order_name"
+    }
+  },
+  "data": {
+    "хранилище/заявки.json": [
+      "timestamp — время заявки в ISO 8601",
+      "vk_id — id пользователя ВКонтакте (message.from_id)",
+      "name — имя из формы",
+      "phone — телефон из формы",
+      "origin — город отправления из расчёта или null",
+      "city — город назначения из расчёта или null",
+      "weight — вес из расчёта или null",
+      "cost — стоимость из формулы или null"
+    ],
+    "правила": [
+      "файл переписывается через временный и подменяется одним действием",
+      "битый JSON откладывается в заявки.битые.<дата-время>.json и не теряется",
+      "заявка без расчёта сохраняется с null вместо выдуманных данных"
+    ]
+  },
+  "exits": [
+    "thanks — заявка сохранена в хранилище/заявки.json",
+    "welcome — возврат в меню командой или кнопкой «В главное меню»",
+    "unknown — подсказка вместо ответа на непонятный текст"
+  ]
+}
+
+

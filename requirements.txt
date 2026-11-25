@@ -1,0 +1,4 @@
+vkbottle==4.11.0
+vkbottle-types==5.199.99.22
+pydantic==2.14.4
+python-dotenv==1.0.1
